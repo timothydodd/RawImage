@@ -54,6 +54,10 @@ public partial class App : Application
             }
 
             desktop.ShutdownRequested += OnShutdown;
+
+#if DRYDOCK_UPDATES
+            MainWindow.Opened += OnMainWindowOpenedCheckForUpdate;
+#endif
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -70,6 +74,17 @@ public partial class App : Application
         // Show browse overlay
         MainViewModel.ShowBrowseOverlay = true;
     }
+
+#if DRYDOCK_UPDATES
+    private async void OnMainWindowOpenedCheckForUpdate(object? sender, EventArgs e)
+    {
+        if (MainWindow == null || ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+            return;
+
+        MainWindow.Opened -= OnMainWindowOpenedCheckForUpdate;
+        await DrydockUpdater.CheckAtLaunchAsync(MainWindow, desktop);
+    }
+#endif
 
     private void OnSecondInstanceArgs(IList<string> args)
     {

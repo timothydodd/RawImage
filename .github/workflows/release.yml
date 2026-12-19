@@ -1,0 +1,90 @@
+name: Release
+
+# Push a tag like v1.3.0 to build Windows and macOS packages and publish them to Drydock.
+# The macOS build has the Drydock in-app updater compiled in (-p:DrydockUpdates=true).
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          dotnet publish RawImage/RawImage.csproj -c Release -r win-x64 -p:Version=$version -o publish
+          Remove-Item publish/*.pdb -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path publish/* -DestinationPath "dist/RawImage-$version-windows-x64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: dist/*.zip
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        rid: [osx-arm64, osx-x64]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build RawImage.app
+        run: scripts/package-macos.sh ${{ matrix.rid }} "${GITHUB_REF_NAME#v}" -p:DrydockUpdates=true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.rid }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  drydock:
+    needs: [windows, macos]
+    runs-on: drydock
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          git fetch --force --tags
+          gh release view "$tag" -R "$GITHUB_REPOSITORY" --json body -q .body > notes.md 2>/dev/null || true
+          if [ ! -s notes.md ] && [ "$(git cat-file -t "$tag")" = tag ]; then
+            git for-each-ref "refs/tags/$tag" --format='%(contents)' > notes.md
+          fi
+          if [ ! -s notes.md ] || ! grep -q '[^[:space:]]' notes.md; then
+            prev=$(git describe --tags --abbrev=0 "$tag^" 2>/dev/null || true)
+            git log --pretty='- %s' ${prev:+"$prev.."}"$tag" > notes.md
+          fi
+          cat notes.md
+
+      - name: Publish to Drydock
+        run: drydock-release rawimage "${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*.zip

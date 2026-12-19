@@ -42,3 +42,11 @@ dotnet publish -c Release             # Publish for distribution
 
 Standard: `.jpg`, `.jpeg`, `.png`, `.bmp`, `.gif`, `.webp`
 Custom decoders: `.psd` (Photoshop), `.xnb` (Xbox XNB texture)
+
+## Releases
+
+- `.github/workflows/release.yml` runs on `v*` tags: AOT-publishes win-x64 (zip) and osx-arm64/osx-x64
+  (`scripts/package-macos.sh` builds `RawImage.app` and zips it with `ditto`), then the `drydock` job
+  (self-hosted runner `runs-on: drydock`) publishes them with `drydock-release rawimage`.
+- `Services/DrydockUpdater.cs` (macOS in-app updater) is compiled only with `-p:DrydockUpdates=true`
+  (defines `DRYDOCK_UPDATES`), which only the Drydock macOS build sets. Keep all updater code inside `#if DRYDOCK_UPDATES`.
