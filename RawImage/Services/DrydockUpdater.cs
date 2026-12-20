@@ -27,34 +27,88 @@ public static class DrydockUpdater
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
 
-    /// <summary>Checks for a newer release and, if the user agrees, installs it and relaunches.</summary>
-    public static async Task CheckAtLaunchAsync(Window owner, IClassicDesktopStyleApplicationLifetime desktop)
+    /// <summary>Set while a check (or its prompt, or the download) is running. UI thread only.</summary>
+    private static bool _checking;
+
+    /// <summary>A manual check was asked for while a quiet one was running: that one reports its result.</summary>
+    private static bool _report;
+
+    /// <summary>Checks for a newer release at launch; says nothing unless there is one.</summary>
+    public static Task CheckAtLaunchAsync(Window owner, IClassicDesktopStyleApplicationLifetime desktop) =>
+        CheckAsync(owner, desktop, quiet: true);
+
+    /// <summary>
+    /// Checks for a newer release and, if the user agrees, installs it and relaunches.
+    /// <paramref name="quiet"/> (the launch check) says nothing when RawImage is current or Drydock can't be reached;
+    /// otherwise (Check for Updates…) the result is shown either way.
+    /// </summary>
+    public static async Task CheckAsync(Window owner, IClassicDesktopStyleApplicationLifetime desktop, bool quiet)
     {
         if (!OperatingSystem.IsMacOS())
             return;
 
-        var bundlePath = FindBundlePath();
-        if (bundlePath == null)
-            return; // Not running from an .app bundle (e.g. dotnet run).
+        if (_checking)
+        {
+            // One is already running: let it report instead of opening a second prompt.
+            _report |= !quiet;
+            return;
+        }
 
+        _checking = true;
+        _report = false;
         try
         {
-            var arch = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64";
-            var url = $"{UpdateUrl}?version={Uri.EscapeDataString(GetVersion())}&platform=macos&arch={arch}&ext=zip";
-            var check = await Http.GetFromJsonAsync(url, UpdateJsonContext.Default.UpdateCheck);
-            if (check is not { UpdateAvailable: true, Asset: not null })
+            var bundlePath = FindBundlePath();
+            if (bundlePath == null)
+            {
+                // Not running from an .app bundle (e.g. dotnet run).
+                if (!quiet)
+                    await TellAsync(owner, "Couldn't check for updates", "RawImage can only update itself when it runs from RawImage.app.");
                 return;
+            }
+
+            UpdateCheck? check;
+            try
+            {
+                var arch = RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "arm64" : "x64";
+                var url = $"{UpdateUrl}?version={Uri.EscapeDataString(GetVersion())}&platform=macos&arch={arch}&ext=zip";
+                check = await Http.GetFromJsonAsync(url, UpdateJsonContext.Default.UpdateCheck);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"Drydock update check failed: {ex}");
+                if (!quiet || _report)
+                    await TellAsync(owner, "Couldn't check for updates", ex.Message);
+                return;
+            }
+
+            if (check is not { UpdateAvailable: true, Asset: not null })
+            {
+                if (!quiet || _report)
+                    await TellAsync(owner, "You're up to date", $"RawImage {GetVersion()} is the latest version.");
+                return;
+            }
 
             if (!await AskAsync(owner, check))
                 return;
 
-            var newApp = await DownloadAsync(check.Asset);
-            StartSwapScript(newApp, bundlePath);
+            try
+            {
+                var newApp = await DownloadAsync(check.Asset);
+                StartSwapScript(newApp, bundlePath);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"Drydock update failed: {ex}");
+                await TellAsync(owner, "The update couldn't be installed", ex.Message);
+                return;
+            }
             desktop.TryShutdown();
         }
-        catch (Exception ex)
+        finally
         {
-            Trace.WriteLine($"Drydock update failed: {ex}");
+            _checking = false;
+            _report = false;
         }
     }
 
@@ -142,6 +196,50 @@ public static class DrydockUpdater
 
     /// <summary>Escapes a path for use inside single quotes in sh.</summary>
     private static string Quote(string path) => path.Replace("'", "'\\''");
+
+    /// <summary>A small message with an OK button, in the same style as the update prompt.</summary>
+    private static async Task TellAsync(Window owner, string heading, string text)
+    {
+        var dialog = new Window
+        {
+            Title = "Software Update",
+            Width = 400,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            Background = new SolidColorBrush(Color.Parse("#282a36")),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+
+        var ok = new Button { Content = "OK", Padding = new(20, 8), CornerRadius = new(6), HorizontalAlignment = HorizontalAlignment.Right };
+        ok.Click += (_, _) => dialog.Close();
+
+        dialog.Content = new StackPanel
+        {
+            Spacing = 6,
+            Margin = new(24),
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = heading,
+                    FontWeight = FontWeight.SemiBold,
+                    FontSize = 16,
+                    Foreground = new SolidColorBrush(Color.Parse("#f8f8f2")),
+                },
+                new TextBlock
+                {
+                    Text = text,
+                    FontSize = 12,
+                    Foreground = new SolidColorBrush(Color.Parse("#6272a4")),
+                    TextWrapping = TextWrapping.Wrap,
+                },
+                new Border { Height = 6 },
+                ok,
+            },
+        };
+
+        await dialog.ShowDialog(owner);
+    }
 
     private static async Task<bool> AskAsync(Window owner, UpdateCheck check)
     {

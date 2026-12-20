@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using RawImage.Services;
@@ -13,6 +14,24 @@ public partial class App : Application
 {
     public static MainWindow? MainWindow { get; private set; }
     public static MainWindowViewModel? MainViewModel { get; private set; }
+
+    /// <summary>Whether this build can update itself: only the Drydock build, on macOS.</summary>
+#if DRYDOCK_UPDATES
+    public static bool UpdatesEnabled => OperatingSystem.IsMacOS();
+#else
+    public static bool UpdatesEnabled => false;
+#endif
+
+    /// <summary>Check for Updates… (the Ri menu and the macOS app menu): reports the result either way.</summary>
+    public static async void CheckForUpdates()
+    {
+#if DRYDOCK_UPDATES
+        if (MainWindow != null && Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            await DrydockUpdater.CheckAsync(MainWindow, desktop, quiet: false);
+#else
+        await System.Threading.Tasks.Task.CompletedTask;
+#endif
+    }
 
     public override void Initialize()
     {
@@ -57,6 +76,8 @@ public partial class App : Application
 
 #if DRYDOCK_UPDATES
             MainWindow.Opened += OnMainWindowOpenedCheckForUpdate;
+            if (UpdatesEnabled)
+                SetMacAppMenu();
 #endif
         }
 
@@ -83,6 +104,22 @@ public partial class App : Application
 
         MainWindow.Opened -= OnMainWindowOpenedCheckForUpdate;
         await DrydockUpdater.CheckAtLaunchAsync(MainWindow, desktop);
+    }
+
+    /// <summary>
+    /// The macOS app menu: About, then Check for Updates…. Avalonia adds Services, Hide and Quit after these.
+    /// </summary>
+    private void SetMacAppMenu()
+    {
+        var about = new NativeMenuItem("About RawImage");
+        about.Click += async (_, _) =>
+        {
+            if (MainWindow != null)
+                await new AboutWindow().ShowDialog(MainWindow);
+        };
+        var update = new NativeMenuItem("Check for Updates…");
+        update.Click += (_, _) => CheckForUpdates();
+        NativeMenu.SetMenu(this, new NativeMenu { Items = { about, update } });
     }
 #endif
 

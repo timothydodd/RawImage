@@ -45,6 +45,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        MenuCheckForUpdates.IsVisible = App.UpdatesEnabled;
 
         // Set up drag-to-pan and zoom
         ImageViewport.PointerPressed += OnPointerPressed;
@@ -573,6 +574,9 @@ public partial class MainWindow : Window
         var dialog = new AboutWindow();
         await dialog.ShowDialog(this);
     }
+
+    /// <summary>Shown only in the Drydock build on macOS (see the constructor).</summary>
+    private void OnCheckForUpdatesClick(object? sender, RoutedEventArgs e) => App.CheckForUpdates();
 
     private async void OnBrowseClick(object? sender, RoutedEventArgs e)
     {

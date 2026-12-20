@@ -81,6 +81,7 @@
                         <MenuItem Header="File Associations..." Command="{Binding OpenFileAssociationsCommand}" IsVisible="{Binding IsWindows}" />
                         <Separator />
                         <MenuItem Header="About RawImage..." Click="OnAboutClick" />
+                        <MenuItem Header="Check for Updates..." Name="MenuCheckForUpdates" IsVisible="False" Click="OnCheckForUpdatesClick" />
                         <MenuItem Header="Exit" Click="OnExitClick" />
                     </MenuFlyout>
                 </Button.Flyout>
