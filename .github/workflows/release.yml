@@ -1,7 +1,8 @@
 name: Release
 
-# Push a tag like v1.3.0 to build Windows and macOS packages and publish them to Drydock.
-# The macOS build has the Drydock in-app updater compiled in (-p:DrydockUpdates=true).
+# Push a tag like v1.3.0 to build the Windows package and publish it to Drydock.
+# macOS packages are not built in CI: they are built on the Mac with scripts/package-macos.sh
+# (-p:DrydockUpdates=true) and uploaded to the same Drydock version by hand (see CLAUDE.md).
 
 on:
   push:
@@ -36,29 +37,8 @@ jobs:
           path: dist/*.zip
           if-no-files-found: error
 
-  macos:
-    runs-on: macos-latest
-    strategy:
-      matrix:
-        rid: [osx-arm64, osx-x64]
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Build RawImage.app
-        run: scripts/package-macos.sh ${{ matrix.rid }} "${GITHUB_REF_NAME#v}" -p:DrydockUpdates=true
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.rid }}
-          path: dist/*.zip
-          if-no-files-found: error
-
   drydock:
-    needs: [windows, macos]
+    needs: [windows]
     runs-on: drydock
     steps:
       - uses: actions/checkout@v4

@@ -2,8 +2,10 @@
 ## Releases
 
 Push a version tag (`git tag v1.2.0 && git push origin v1.2.0`). The Release workflow builds
-`RawImage-<version>-windows-x64.zip` and `RawImage-<version>-macos-<arm64|x64>.zip` (a zipped `RawImage.app`)
-and publishes them to Drydock (https://registry.dodd.rocks/p/rawimage). Only that macOS build checks Drydock for
-updates at launch; local and other builds don't contain the updater.
+`RawImage-<version>-windows-x64.zip` and publishes it to Drydock (https://registry.dodd.rocks/p/rawimage).
 
-Build the Mac app locally with `scripts/package-macos.sh osx-arm64 1.2.0` (add `-p:DrydockUpdates=true` for the updater).
+The Mac app is built and published locally, not in CI: `scripts/package-macos.sh <osx-arm64|osx-x64> 1.2.0 -p:DrydockUpdates=true`
+makes `dist/RawImage-<version>-macos-<arm64|x64>.zip` (a zipped `RawImage.app`), then
+`~/github/drydock/scripts/publish.sh rawimage 1.2.0 --notes-file notes.md dist/RawImage-1.2.0-macos-*.zip` adds it
+to the release. Only that Drydock macOS build checks Drydock for updates at launch; builds without
+`-p:DrydockUpdates=true` don't contain the updater.
