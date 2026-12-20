@@ -59,6 +59,11 @@ scripts/package-macos.sh osx-arm64 <version> -p:DrydockUpdates=true
 scripts/package-macos.sh osx-x64 <version> -p:DrydockUpdates=true
 ```
 
+With `-p:DrydockUpdates=true` the script signs the app with Developer ID (hardened runtime, secure timestamp,
+entitlements in `RawImage/RawImage.entitlements`; native libraries first, then the bundle), then notarizes and staples it
+with `~/github/drydock/scripts/mac-notarize.sh` (notarytool profile `drydock-notary`). It fails if either is missing.
+Without that flag it signs ad hoc (or with `MAC_SIGN_IDENTITY` if set).
+
 Output: `dist/RawImage-<version>-macos-<arm64|x64>.zip` (a `RawImage.app` zipped with `ditto`). Upload them to the
 same version CI published (adds/replaces files by name; env `DRYDOCK_URL`, `DRYDOCK_TOKEN`):
 

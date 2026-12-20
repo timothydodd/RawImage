@@ -2,7 +2,8 @@
 # Builds RawImage.app for macOS and zips it.
 #   scripts/package-macos.sh <osx-arm64|osx-x64> <version> [extra dotnet publish args...]
 # Output: dist/RawImage-<version>-macos-<arm64|x64>.zip
-# The Drydock release build adds -p:DrydockUpdates=true to turn on the in-app updater.
+# The Drydock release build adds -p:DrydockUpdates=true to turn on the in-app updater; that build is
+# also signed with Developer ID and notarized (see Signing below).
 set -eu
 
 RID="$1"; VERSION="$2"; shift 2
@@ -55,8 +56,34 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# Ad-hoc signature so the bundle runs on Apple silicon.
-codesign --force --deep --sign - "$APP"
+# Signing. The Drydock build (-p:DrydockUpdates=true) is signed with Developer ID, with the hardened
+# runtime and a secure timestamp, then notarized and stapled by Apple, so it opens on any Mac with no
+# Gatekeeper warning; it stops if the identity or the notarytool profile (drydock-notary) is missing.
+# Other builds are signed ad hoc (runs on Apple silicon, no certificate needed) unless
+# MAC_SIGN_IDENTITY is set.
+DRYDOCK=0
+for a in "$@"; do
+  case "$a" in -p:DrydockUpdates=true|/p:DrydockUpdates=true) DRYDOCK=1 ;; esac
+done
+IDENTITY="${MAC_SIGN_IDENTITY:-}"
+[ "$DRYDOCK" = 1 ] && IDENTITY="${IDENTITY:-Developer ID Application: Timothy Dodd (473TMQ54K3)}"
+if [ -n "$IDENTITY" ]; then
+  security find-identity -v -p codesigning | grep -qF "\"$IDENTITY\"" ||
+    { echo "Signing identity not in the keychain: $IDENTITY" >&2; exit 1; }
+  # Inside out: every native library first, then the bundle (which signs the main executable).
+  find "$APP/Contents/MacOS" -type f ! -name RawImage | while read -r f; do
+    if file -b "$f" | grep -q Mach-O; then
+      codesign --force --options runtime --timestamp --sign "$IDENTITY" "$f"
+    fi
+  done
+  codesign --force --options runtime --timestamp \
+    --entitlements "$ROOT/RawImage/RawImage.entitlements" --sign "$IDENTITY" "$APP"
+  if [ "$DRYDOCK" = 1 ]; then
+    "$HOME/github/drydock/scripts/mac-notarize.sh" "$APP"
+  fi
+else
+  codesign --force --deep --sign - "$APP"
+fi
 
 ZIP="$ROOT/dist/RawImage-$VERSION-macos-$ARCH.zip"
 rm -f "$ZIP"
