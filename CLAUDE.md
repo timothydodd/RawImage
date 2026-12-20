@@ -64,9 +64,11 @@ entitlements in `RawImage/RawImage.entitlements`; native libraries first, then t
 with `~/github/drydock/scripts/mac-notarize.sh` (notarytool profile `drydock-notary`). It fails if either is missing.
 Without that flag it signs ad hoc (or with `MAC_SIGN_IDENTITY` if set).
 
-Output: `dist/RawImage-<version>-macos-<arm64|x64>.zip` (a `RawImage.app` zipped with `ditto`). Upload them to the
+Output: `dist/RawImage-<version>-macos-<arm64|x64>.zip` (a `RawImage.app` zipped with `ditto`, used by the updater and the
+install script) and, for the Drydock build, `dist/RawImage-<version>-macos-<arm64|x64>.dmg`, a drag-to-Applications installer
+made by `~/github/drydock/scripts/mac-dmg.sh` (signed, notarized, stapled). Upload them to the
 same version CI published (adds/replaces files by name; env `DRYDOCK_URL`, `DRYDOCK_TOKEN`):
 
 ```bash
-~/github/drydock/scripts/publish.sh rawimage <version> --notes-file notes.md dist/RawImage-<version>-macos-*.zip
+~/github/drydock/scripts/publish.sh rawimage <version> --notes-file notes.md dist/RawImage-<version>-macos-*.zip dist/RawImage-<version>-macos-*.dmg
 ```

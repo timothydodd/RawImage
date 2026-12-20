@@ -1,7 +1,9 @@
 #!/bin/sh
 # Builds RawImage.app for macOS and zips it.
 #   scripts/package-macos.sh <osx-arm64|osx-x64> <version> [extra dotnet publish args...]
-# Output: dist/RawImage-<version>-macos-<arm64|x64>.zip
+# Output: dist/RawImage-<version>-macos-<arm64|x64>.zip, and for the Drydock build also
+# dist/RawImage-<version>-macos-<arm64|x64>.dmg, a drag-to-Applications installer (signed, notarized
+# and stapled by ~/github/drydock/scripts/mac-dmg.sh). Publish both; the updater uses the zip.
 # The Drydock release build adds -p:DrydockUpdates=true to turn on the in-app updater; that build is
 # also signed with Developer ID and notarized (see Signing below).
 set -eu
@@ -89,3 +91,9 @@ ZIP="$ROOT/dist/RawImage-$VERSION-macos-$ARCH.zip"
 rm -f "$ZIP"
 ditto -c -k --keepParent "$APP" "$ZIP"
 echo "$ZIP"
+
+if [ "$DRYDOCK" = 1 ]; then
+  DMG="$ROOT/dist/RawImage-$VERSION-macos-$ARCH.dmg"
+  "$HOME/github/drydock/scripts/mac-dmg.sh" "$APP" "$DMG" RawImage
+  echo "$DMG"
+fi
