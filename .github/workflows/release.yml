@@ -1,8 +1,8 @@
 name: Release
 
-# Push a tag like v1.3.0 to build the Windows package and publish it to Drydock.
+# Push a tag like v1.3.0 to build the Windows package and publish it as a GitHub release.
 # macOS packages are not built in CI: they are built on the Mac with scripts/package-macos.sh
-# (-p:DrydockUpdates=true) and uploaded to the same Drydock version by hand (see CLAUDE.md).
+# (-p:DrydockUpdates=true) and published to Drydock by hand (see CLAUDE.md).
 
 on:
   push:
@@ -37,34 +37,25 @@ jobs:
           path: dist/*.zip
           if-no-files-found: error
 
-  drydock:
+  # The Windows zip goes to the GitHub release (created here, or added to one that already exists).
+  github-release:
     needs: [windows]
-    runs-on: drydock
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
 
-      - name: Release notes
+      - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="$GITHUB_REF_NAME"
-          git fetch --force --tags
-          gh release view "$tag" -R "$GITHUB_REPOSITORY" --json body -q .body > notes.md 2>/dev/null || true
-          if [ ! -s notes.md ] && [ "$(git cat-file -t "$tag")" = tag ]; then
-            git for-each-ref "refs/tags/$tag" --format='%(contents)' > notes.md
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber dist/*.zip
+          else
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --verify-tag --generate-notes dist/*.zip
           fi
-          if [ ! -s notes.md ] || ! grep -q '[^[:space:]]' notes.md; then
-            prev=$(git describe --tags --abbrev=0 "$tag^" 2>/dev/null || true)
-            git log --pretty='- %s' ${prev:+"$prev.."}"$tag" > notes.md
-          fi
-          cat notes.md
-
-      - name: Publish to Drydock
-        run: drydock-release rawimage "${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*.zip

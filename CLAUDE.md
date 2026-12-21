@@ -45,8 +45,9 @@ Custom decoders: `.psd` (Photoshop), `.xnb` (Xbox XNB texture)
 
 ## Releases
 
-- `.github/workflows/release.yml` runs on `v*` tags: AOT-publishes win-x64 (zip), then the `drydock` job
-  (self-hosted runner `runs-on: drydock`) publishes it with `drydock-release rawimage`. CI never builds macOS.
+- `.github/workflows/release.yml` runs on `v*` tags: AOT-publishes win-x64 (zip), then the `github-release` job
+  attaches it to the GitHub release. CI never builds macOS and never publishes to Drydock (public repo: no
+  self-hosted runners).
 - `Services/DrydockUpdater.cs` (macOS in-app updater) is compiled only with `-p:DrydockUpdates=true`
   (defines `DRYDOCK_UPDATES`), which only the Drydock macOS build sets. Keep all updater code inside `#if DRYDOCK_UPDATES`.
 
@@ -66,8 +67,8 @@ Without that flag it signs ad hoc (or with `MAC_SIGN_IDENTITY` if set).
 
 Output: `dist/RawImage-<version>-macos-<arm64|x64>.zip` (a `RawImage.app` zipped with `ditto`, used by the updater and the
 install script) and, for the Drydock build, `dist/RawImage-<version>-macos-<arm64|x64>.dmg`, a drag-to-Applications installer
-made by `~/github/drydock/scripts/mac-dmg.sh` (signed, notarized, stapled). Upload them to the
-same version CI published (adds/replaces files by name; env `DRYDOCK_URL`, `DRYDOCK_TOKEN`):
+made by `~/github/drydock/scripts/mac-dmg.sh` (signed, notarized, stapled). Publish them to Drydock
+(creates the version, or adds/replaces files by name; env `DRYDOCK_URL`, `DRYDOCK_TOKEN`):
 
 ```bash
 ~/github/drydock/scripts/publish.sh rawimage <version> --notes-file notes.md dist/RawImage-<version>-macos-*.zip dist/RawImage-<version>-macos-*.dmg
