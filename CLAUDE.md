@@ -53,23 +53,17 @@ Custom decoders: `.psd` (Photoshop), `.xnb` (Xbox XNB texture)
 
 ## Mac release (local)
 
-Mac builds are always made on the Mac and published to Drydock by hand (never in CI). For each rid:
+The Mac app on Drydock is the native Swift version in `RawImage-Swift/` (SwiftUI + AppKit; its updater,
+`Sources/RawImage/DrydockUpdater.swift`, is compiled only with `-Xswiftc -DDRYDOCK_UPDATES`). Mac builds are always
+made on the Mac and published to Drydock by hand (never in CI). Tag first, then:
 
 ```bash
-scripts/package-macos.sh osx-arm64 <version> -p:DrydockUpdates=true
-scripts/package-macos.sh osx-x64 <version> -p:DrydockUpdates=true
+RawImage-Swift/scripts/release-mac.sh            # version from the v* tag on HEAD; DRY_RUN=1 builds without publishing
 ```
 
-With `-p:DrydockUpdates=true` the script signs the app with Developer ID (hardened runtime, secure timestamp,
-entitlements in `RawImage/RawImage.entitlements`; native libraries first, then the bundle), then notarizes and staples it
-with `~/github/drydock/scripts/mac-notarize.sh` (notarytool profile `drydock-notary`). It fails if either is missing.
-Without that flag it signs ad hoc (or with `MAC_SIGN_IDENTITY` if set).
+It builds a universal `RawImage.app`, signs it with Developer ID (hardened runtime, secure timestamp), notarizes and
+staples it with `~/github/drydock/scripts/mac-notarize.sh` (notarytool profile `drydock-notary`), and publishes
+`RawImage-<version>-macos-<arm64|x64>.zip` (for the updater and the install script) and `.dmg` installers to the
+Drydock project `rawimage`. The app icon master is `RawImage-Swift/Support/AppIcon-1024.png`.
 
-Output: `dist/RawImage-<version>-macos-<arm64|x64>.zip` (a `RawImage.app` zipped with `ditto`, used by the updater and the
-install script) and, for the Drydock build, `dist/RawImage-<version>-macos-<arm64|x64>.dmg`, a drag-to-Applications installer
-made by `~/github/drydock/scripts/mac-dmg.sh` (signed, notarized, stapled). Publish them to Drydock
-(creates the version, or adds/replaces files by name; env `DRYDOCK_URL`, `DRYDOCK_TOKEN`):
-
-```bash
-~/github/drydock/scripts/publish.sh rawimage <version> --notes-file notes.md dist/RawImage-<version>-macos-*.zip dist/RawImage-<version>-macos-*.dmg
-```
+The older Avalonia Mac packaging (`scripts/package-macos.sh`) is no longer published.
