@@ -1,4 +1,5 @@
 using Avalonia.Media.Imaging;
+using RawImage.Services;
 using System;
 using System.IO;
 using System.Text;
@@ -69,22 +70,7 @@ public class PsdDecoder
         if (_pixelData == null || _headerInfo.Width <= 0 || _headerInfo.Height <= 0)
             return null;
 
-        var bitmap = new WriteableBitmap(
-            new Avalonia.PixelSize(_headerInfo.Width, _headerInfo.Height),
-            new Avalonia.Vector(96, 96),
-            Avalonia.Platform.PixelFormat.Bgra8888,
-            Avalonia.Platform.AlphaFormat.Unpremul);
-
-        using var fb = bitmap.Lock();
-        unsafe
-        {
-            fixed (byte* src = _pixelData)
-            {
-                Buffer.MemoryCopy(src, (void*)fb.Address, _pixelData.Length, _pixelData.Length);
-            }
-        }
-
-        return bitmap;
+        return PixelBuffer.ToBitmap(_pixelData, _headerInfo.Width, _headerInfo.Height, Avalonia.Platform.AlphaFormat.Unpremul);
     }
 
     private bool ReadHeader(FileStream stream)
@@ -398,7 +384,7 @@ public class PsdDecoder
             return -6;
 
         // Allocate BGRA pixel buffer
-        _pixelData = new byte[width * height * 4];
+        _pixelData = new byte[checked(width * height * 4)];
 
         // Process buffer based on color mode
         ProcessBuffer(pData, width, height, bytesPerPixelPerChannel, totalBytes);

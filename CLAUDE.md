@@ -40,7 +40,7 @@ dotnet publish -c Release             # Publish for distribution
 
 ## Supported Image Formats
 
-Standard: `.jpg`, `.jpeg`, `.png`, `.bmp`, `.gif`, `.webp`
+Standard: `.jpg`, `.jpeg`, `.png`, `.bmp`, `.gif`, `.webp` (decoded with SkiaSharp, the version Avalonia uses; `ImageExporter` and `GifEncoder` write BMP and GIF, which Skia can't)
 Custom decoders: `.psd` (Photoshop), `.xnb` (Xbox XNB texture)
 
 ## Releases

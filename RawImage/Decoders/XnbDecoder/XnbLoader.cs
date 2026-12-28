@@ -70,22 +70,9 @@ public static class XnbLoader
 
         var mipmapSizes = GetMipmapSizes(width, height);
 
-        int canvasWidth = 0;
-        for (int i = 0; i < mipmapSizes.Length; i++)
-        {
-            canvasWidth += mipmapSizes[i].X;
-        }
-
-        if (numLevels > 1)
-        {
-            imageData.Width = canvasWidth;
-            imageData.Height = height;
-        }
-        else
-        {
-            imageData.Width = width;
-            imageData.Height = height;
-        }
+        // Only the first mipmap level is decoded, so the image is the size of that level.
+        imageData.Width = width;
+        imageData.Height = height;
 
         for (int i = 0; i < numLevels; i++)
         {
@@ -94,7 +81,7 @@ public static class XnbLoader
 
             int dataSize = reader.ReadInt32();
             var sourceData = reader.ReadBytes(dataSize);
-            var finalData = new byte[mipmapWidth * mipmapHeight * 4];
+            var finalData = new byte[checked(mipmapWidth * mipmapHeight * 4)];
 
             bool needsSwapping = false;
 

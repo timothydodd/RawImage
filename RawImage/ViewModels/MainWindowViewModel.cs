@@ -307,11 +307,11 @@ public partial class MainWindowViewModel : ViewModelBase
             else if (OperatingSystem.IsLinux())
             {
                 var dir = Path.GetDirectoryName(CurrentFilePath);
-                Process.Start("xdg-open", dir ?? ".");
+                Process.Start("xdg-open", [dir ?? "."]);
             }
             else if (OperatingSystem.IsMacOS())
             {
-                Process.Start("open", $"-R \"{CurrentFilePath}\"");
+                Process.Start("open", ["-R", CurrentFilePath]);
             }
         }
         catch

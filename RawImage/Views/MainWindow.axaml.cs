@@ -8,18 +8,11 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using RawImage.Services;
 using RawImage.ViewModels;
-using SixLabors.ImageSharp.Formats.Bmp;
-using SixLabors.ImageSharp.Formats.Gif;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Formats.Png;
-using SixLabors.ImageSharp.Formats.Webp;
-using SixLabors.ImageSharp.PixelFormats;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Avalonia.Controls.Primitives;
-using ImageSharpImage = SixLabors.ImageSharp.Image;
 
 namespace RawImage.Views;
 
@@ -710,42 +703,11 @@ public partial class MainWindow : Window
             var path = file.Path.LocalPath;
             var ext = Path.GetExtension(path).ToLowerInvariant();
 
-            // Convert WriteableBitmap to ImageSharp Image
-            using var fb = bitmap.Lock();
-            SixLabors.ImageSharp.Image image;
-            unsafe
-            {
-                image = ImageSharpImage.LoadPixelData<Bgra32>(
-                    new ReadOnlySpan<byte>((byte*)fb.Address, fb.RowBytes * bitmap.PixelSize.Height),
-                    bitmap.PixelSize.Width,
-                    bitmap.PixelSize.Height);
-            }
+            // Encode first, so a failure doesn't leave an empty file behind
+            var data = await Task.Run(() => ImageExporter.Encode(bitmap, ext));
 
-            // Save in the appropriate format
             await using var stream = await file.OpenWriteAsync();
-
-            switch (ext)
-            {
-                case ".jpg":
-                case ".jpeg":
-                    await image.SaveAsync(stream, new JpegEncoder { Quality = 95 });
-                    break;
-                case ".bmp":
-                    await image.SaveAsync(stream, new BmpEncoder());
-                    break;
-                case ".gif":
-                    await image.SaveAsync(stream, new GifEncoder());
-                    break;
-                case ".webp":
-                    await image.SaveAsync(stream, new WebpEncoder { Quality = 95 });
-                    break;
-                case ".png":
-                default:
-                    await image.SaveAsync(stream, new PngEncoder());
-                    break;
-            }
-
-            image.Dispose();
+            await stream.WriteAsync(data);
         }
         catch (Exception ex)
         {

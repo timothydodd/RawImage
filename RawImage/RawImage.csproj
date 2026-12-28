@@ -31,8 +31,10 @@
     <!-- MVVM -->
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 
-    <!-- Image processing -->
-    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
+    <!-- Image decoding and encoding. Avalonia draws with SkiaSharp too, so keep this on the major version it uses.
+         The Linux natives are only pulled in by Avalonia.Skia and must match. -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
   </ItemGroup>
 
   <ItemGroup>
